@@ -398,10 +398,19 @@ function mxCollect(strict){const el=k=>$('mx_'+k),v=k=>el(k)?el(k).value:'';
  const ex={};document.querySelectorAll('input[name="mx_Exams"]:checked').forEach(c=>{const key=c.value==='Other'?ot('Exams'):c.value;ex[key]=c.closest('.chip').querySelector('select').value});
  const ey=v('ExpY'),em=v('ExpM');if(strict&&(ey===''||em===''))throw new Error('Select experience (years and months)');
  return{JobRole:v('JobRole'),Name:v('Name').trim().toUpperCase(),Passport:v('Passport').toUpperCase(),Mobile:v('Mobile')?v('cc_Mobile')+v('Mobile'):'',AltMobile:v('AltMobile')?v('cc_AltMobile')+v('AltMobile'):'',Gender:one('Gender'),Age:v('Age'),State:one('State'),Location:v('Location').trim().toUpperCase(),CurrentLocation:v('CurrentLocation'),Qualification:one('Qualification'),Registration:v('Registration').trim().toUpperCase(),Experience:ey!==''&&em!==''?ey+'.'+em:'',Departments:many('Departments'),Countries:many('Countries'),JobTypes:many('JobTypes'),Exams:JSON.stringify(ex),Remarks:v('Remarks').trim().toUpperCase()}}
+const stamp=()=>{const n=new Date(),p=v=>String(v).padStart(2,'0');return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())+' '+p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds())};
 function mxSubmit(leadId){const b=$('mx_sv');let d;try{d=mxCollect(true)}catch(e){return toast(e.message)}
  const fi=$('mx_file').files[0];if(fi&&fi.size>10*1048576)return toast('File too large (max 10 MB)');
  b.disabled=true;b.textContent='Saving...';
- const done=(b64,fname,mime)=>google.script.run.withSuccessHandler(r=>{toast(r.updated?'Old profile replaced with the new one':'Candidate saved');if(leadId)closeP();else F.ps='list';refreshSilent()}).withFailureHandler(e=>{fail(e);b.disabled=false;b.textContent='Submit Candidate'}).saveProfile(K,leadId,d,b64,fname,mime);
+ const done=(b64,fname,mime)=>google.script.run.withSuccessHandler(r=>{
+  // Show the saved candidate at once, without waiting for the server refresh
+  const rec=Object.assign({},d,{ProfileID:r.id,LeadID:leadId||'',Project:(LD[leadId]||{}).Project||'',CreatedBy:D.me.email,CreatedByName:D.me.name,CreatedAt:stamp(),UpdatedAt:'',FileName:b64?fname:'',FileID:''});
+  D.profiles=(D.profiles||[]).filter(p=>p.ProfileID!==r.id).concat([rec]);
+  toast(r.updated?'Old profile replaced with the new one':'Candidate saved');
+  if(leadId){closeP();try{fill()}catch(e){}}
+  else{F.ps='add';try{fill()}catch(e){}}   // clear the form for the next candidate
+  refreshSilent();
+}).withFailureHandler(e=>{fail(e);b.disabled=false;b.textContent='Submit Candidate'}).saveProfile(K,leadId,d,b64,fname,mime);
  if(!fi)return done('','','');
  const rd=new FileReader();rd.onload=()=>done(String(rd.result).split(',')[1],fi.name,fi.type);rd.readAsDataURL(fi)}
 function profOpen(id){const l=D.leads.find(x=>x.LeadID==id);if(!l)return;const sp=mxSplit(l.Phone);
