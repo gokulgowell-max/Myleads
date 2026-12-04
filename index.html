@@ -191,7 +191,7 @@ function fill(){
 }
 function dash(){
  const emp=`<select class="cv" onchange="F.de=this.value;fill()"><option value="">All team</option>${D.members.map(t=>`<option value="${esc(t.email)}" ${F.de==t.email?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`;
- return `<div class="stk${F.col?' col':''}"><div class="cv" id="dcards"></div><div class="fp">${dbar(false)}<div class="fr">${emp}${projSel('fill()').replace('<select','<select class="cv"')}<span class="sp"></span><button onclick="dashXls()">Export Excel</button><button class="ghost tgl" onclick="F.col=!F.col;draw()">${F.col?'Cards & filters ▾ ('+when()+')':'Hide ▴'}</button></div></div></div><div id="dc"></div>`
+ return `<div class="stk${F.col?' col':''}"><div class="cv" id="dcards"></div><div class="fp">${dbar(false)}<div class="fr">${emp}${projSel('fill()').replace('<select','<select class="cv"')}<span class="sp"></span><button class="ghost" onclick="runPassNow()">Run 2-day rotation now</button><button onclick="dashXls()">Export Excel</button><button class="ghost tgl" onclick="F.col=!F.col;draw()">${F.col?'Cards & filters ▾ ('+when()+')':'Hide ▴'}</button></div></div></div><div id="dc"></div>`
 }
 /* Export the dashboard employee table exactly as shown (respects date, employee and project filters) */
 function dashXls(){
@@ -367,7 +367,7 @@ function mxFormHTML(pm){pm=pm||{};const o=D.opts,cc=pm.cc||'+91',R=D.roles||[];
  <div class="sec"><h4><b>4</b> Desired Countries* <small>select all that apply</small></h4>${mxChips('Countries',o.COUNTRIES)}</div>
  <div class="sec"><h4><b>5</b> Looking For – Job Type* <small>select all that apply</small></h4>${mxChips('JobTypes',o.JOBS)}</div>
  <div class="sec"><h4><b>6</b> Remarks</h4><textarea id="mx_Remarks" maxlength="300" placeholder="ANY EXTRA NOTE ABOUT THIS CANDIDATE"></textarea></div>
- <div class="sec"><h4><b>7</b> Upload ONE file*</h4><small>CV, certificates and ID combined in one file. PDF / JPG / PNG / DOC, max 10 MB.</small><br><br><input type="file" id="mx_file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></div>
+ <div class="sec"><h4><b>7</b> Upload file <small>(optional)</small></h4><small>CV, certificates and ID combined in one file. PDF / JPG / PNG / DOC, max 10 MB.</small><br><br><input type="file" id="mx_file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></div>
  <div style="text-align:right;border-top:1px solid #d9e1ec;padding-top:12px;margin-top:10px">${pm.leadId?'<button class="btn" onclick="closeP()" style="margin-right:8px">Cancel</button>':''}<button class="btn p" id="mx_sv" style="padding:10px 30px" onclick="mxSubmit('${esc(pm.leadId||'')}')">Submit Candidate</button></div></div>`}
 function mxRole(){const r=(D.roles||[]).find(x=>x.Role===$('mx_JobRole').value),b=$('mx_roleblock');if(!r){b.innerHTML='';return}
  let reg='';
@@ -399,12 +399,20 @@ function mxCollect(strict){const el=k=>$('mx_'+k),v=k=>el(k)?el(k).value:'';
  const ey=v('ExpY'),em=v('ExpM');if(strict&&(ey===''||em===''))throw new Error('Select experience (years and months)');
  return{JobRole:v('JobRole'),Name:v('Name').trim().toUpperCase(),Passport:v('Passport').toUpperCase(),Mobile:v('Mobile')?v('cc_Mobile')+v('Mobile'):'',AltMobile:v('AltMobile')?v('cc_AltMobile')+v('AltMobile'):'',Gender:one('Gender'),Age:v('Age'),State:one('State'),Location:v('Location').trim().toUpperCase(),CurrentLocation:v('CurrentLocation'),Qualification:one('Qualification'),Registration:v('Registration').trim().toUpperCase(),Experience:ey!==''&&em!==''?ey+'.'+em:'',Departments:many('Departments'),Countries:many('Countries'),JobTypes:many('JobTypes'),Exams:JSON.stringify(ex),Remarks:v('Remarks').trim().toUpperCase()}}
 function mxSubmit(leadId){const b=$('mx_sv');let d;try{d=mxCollect(true)}catch(e){return toast(e.message)}
- const fi=$('mx_file').files[0];if(!fi)return toast('Upload the one combined file');if(fi.size>10*1048576)return toast('File too large (max 10 MB)');
+ const fi=$('mx_file').files[0];if(fi&&fi.size>10*1048576)return toast('File too large (max 10 MB)');
  b.disabled=true;b.textContent='Saving...';
- const rd=new FileReader();rd.onload=()=>google.script.run.withSuccessHandler(r=>{toast(r.updated?'Old profile replaced with the new one':'Candidate saved');if(leadId)closeP();else F.ps='list';refreshSilent()}).withFailureHandler(e=>{fail(e);b.disabled=false;b.textContent='Submit Candidate'}).saveProfile(K,leadId,d,String(rd.result).split(',')[1],fi.name,fi.type);rd.readAsDataURL(fi)}
+ const done=(b64,fname,mime)=>google.script.run.withSuccessHandler(r=>{toast(r.updated?'Old profile replaced with the new one':'Candidate saved');if(leadId)closeP();else F.ps='list';refreshSilent()}).withFailureHandler(e=>{fail(e);b.disabled=false;b.textContent='Submit Candidate'}).saveProfile(K,leadId,d,b64,fname,mime);
+ if(!fi)return done('','','');
+ const rd=new FileReader();rd.onload=()=>done(String(rd.result).split(',')[1],fi.name,fi.type);rd.readAsDataURL(fi)}
 function profOpen(id){const l=D.leads.find(x=>x.LeadID==id);if(!l)return;const sp=mxSplit(l.Phone);
  $('bx').style.maxWidth='840px';$('bx').innerHTML='<div style="text-align:right;margin-bottom:6px"><button onclick="closeP()">✕ Close</button></div>'+mxFormHTML({Name:l.Name,num:sp[1],cc:sp[0],leadId:id});mxBind();$('md').classList.add('on')}
 function newProj(){$('bx').style.maxWidth='420px';$('bx').innerHTML=`<h3 class="nm" style="font-size:22px">Create project</h3><div class="f"><label>Project name</label><input id="np_n" autocomplete="off" placeholder="e.g. UK Nurses Oct"></div><div class="row"><button class="ghost" style="color:var(--mute)" onclick="closeP()">Cancel</button><button id="np_s" onclick="saveProj()">Save project</button></div>`;$('md').classList.add('on');$('np_n').focus()}
+/* Manager: run the 2-day rotation now and show what happened */
+function runPassNow(){
+ if(!confirm('Run the 2-day rotation now? Leads that were not connected within 2 working days will move to the next recruiter.'))return;
+ toast('Running rotation…');
+ google.script.run.withSuccessHandler(r=>{const e=(r.errors||[]).length;alert('Rotation done.\nLeads moved: '+r.moved+'\nMoved to Unreachable: '+r.unreachable+(e?'\nRows with errors: '+e+'\n'+r.errors.slice(0,5).join('\n'):''));load()}).withFailureHandler(e=>alert('Rotation failed: '+(e.message||e))).runPassNow(K)
+}
 function saveProj(){const n=$('np_n').value.trim();if(!n)return toast('Enter a project name');$('np_s').disabled=true;google.script.run.withSuccessHandler(()=>{toast('Project created');closeP();load()}).withFailureHandler(e=>{fail(e);$('np_s').disabled=false}).addProject(K,n)}
 function closeP(){$('md').classList.remove('on');$('bx').style.maxWidth=''}
 
